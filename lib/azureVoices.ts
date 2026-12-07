@@ -3,8 +3,10 @@ export const AZURE_VOICES = [
   { id: "en-US-AvaMultilingualNeural", name: "Ava Multilingual · 여성", region: "미국" },
   { id: "en-GB-RyanNeural", name: "Ryan · 남성", region: "영국" },
   { id: "en-GB-LibbyNeural", name: "Libby · 여성", region: "영국" },
+  { id: "en-GB-SoniaNeural", name: "Sonia · 여성", region: "영국" },
   { id: "en-AU-WilliamNeural", name: "William · 남성", region: "호주" },
   { id: "en-AU-NatashaNeural", name: "Natasha · 여성", region: "호주" },
+  { id: "en-AU-AnnetteNeural", name: "Annette · 여성", region: "호주" },
 ] as const;
 export const AZURE_MONTHLY_LIMIT = 500000;
 export function azureSpeech(text: string, voice: string) {

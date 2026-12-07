@@ -1,4 +1,5 @@
 "use client";
+import { withSpeechFallback } from "@/lib/browserSpeech";
 import { useIPadEditor } from "@/lib/useIPadEditor";
 
 import BookCoverInput from "./BookCoverInput";
@@ -24,7 +25,7 @@ import { hasRichText, plainText, sanitizeRichText } from "@/lib/richText";
 import AppearanceSettings from "./AppearanceSettings";
 import { FolderSymbol } from "./FolderSymbols";
 import type { Dispatch, MutableRefObject, PointerEvent, ReactNode, SetStateAction } from "react";
-import { supabase } from "@/app/lib/supabase";
+import { loadVocabBooks, saveVocabBooks } from "@/lib/vocabStorage";
 import { loadHybridAudio } from "@/lib/hybridTtsClient";
 import EnglishAccentSelector, { getSelectedEnglishVoice } from "./EnglishAccentSelector";
 
@@ -374,7 +375,7 @@ function MobilePronounceButton({
     if (playback.cancelled) throw createMobileTtsAbortError();
     if (hybrid) return hybrid;
     const cacheKey = await makeMobileTtsCacheKey(cleanedText, voice);
-    const cachedAudio = await getMobileCachedTtsAudio(cacheKey);
+    const cachedAudio = await getMobileCachedTtsAudio(cacheKey).catch(() => null);
 
     if (playback.cancelled) throw createMobileTtsAbortError();
 
@@ -386,7 +387,7 @@ function MobilePronounceButton({
 
     if (playback.cancelled) throw createMobileTtsAbortError();
 
-    await saveMobileTtsAudioToCache(cacheKey, audioBlob);
+    await saveMobileTtsAudioToCache(cacheKey, audioBlob).catch(() => {});
     return audioBlob;
   };
 
@@ -398,6 +399,7 @@ function MobilePronounceButton({
 
     stopActiveMobileTtsPlayback();
 
+    const speechController = new AbortController();
     const playback: MobileTtsPlayback = {
       audio: null,
       delayTimer: null,
@@ -407,6 +409,7 @@ function MobilePronounceButton({
         if (playback.cancelled) return;
 
         playback.cancelled = true;
+        speechController.abort();
         playback.abortHandlers.forEach((abort) => abort());
         playback.abortHandlers.clear();
         playback.audio?.pause();
@@ -434,15 +437,16 @@ function MobilePronounceButton({
     try {
       setIsPlaying(true);
       const accent: MobileAccent = /[가-힣ㄱ-ㅎㅏ-ㅣ]/.test(cleanedText) ? "KO" : "EN";
-      const audioBlob = await loadAccentAudio(accent, playback);
-
-      if (playback.cancelled) throw createMobileTtsAbortError();
-
-      await playMobileTtsBlob(audioBlob, playback);
+      const voice = accent === "KO" ? "ko-KR-Wavenet-A" : getSelectedEnglishVoice();
+      await withSpeechFallback(cleanedText, voice, async () => {
+        const audioBlob = await loadAccentAudio(accent, playback);
+        if (playback.cancelled) throw createMobileTtsAbortError();
+        await playMobileTtsBlob(audioBlob, playback);
+      }, speechController.signal);
     } catch (error) {
       if ((error as Error).name !== "AbortError") {
         console.error(error);
-        alert("발음 오디오를 불러오지 못했습니다.");
+        alert(error instanceof Error ? error.message : "발음 오디오를 불러오지 못했습니다.");
       }
     } finally {
       if (playbackRef.current === playback) {
@@ -484,6 +488,8 @@ function MobilePronounceButton({
 
 export default function MobileApp() {
   const [books, setBooks] = useState<Book[]>([]);
+  const [storageStatus, setStorageStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [storageError, setStorageError] = useState("");
   const [step, setStep] = useState<
     | "book"
     | "day"
@@ -738,54 +744,29 @@ export default function MobileApp() {
   }
 
   async function fetchBooks() {
-    const { data, error } = await supabase
-      .from("vocab_data")
-      .select("*")
-      .limit(1)
-      .maybeSingle();
-
-    if (error) {
+    setStorageStatus("loading");
+    try {
+      const data = await loadVocabBooks<Book>();
+      setBooks(normalizeFolders(data));
+      setStorageStatus("ready");
+      setStorageError("");
+    } catch (error) {
       console.error(error);
-      return;
-    }
-
-    if (data?.data) {
-      setBooks(normalizeFolders(data.data));
+      setStorageError("단어장을 불러오지 못했습니다. 기존 데이터 보호를 위해 편집을 잠시 중단합니다.");
+      setStorageStatus("error");
     }
   }
 
-  async function saveBooks(
-    next: Book[] | ((prev: Book[]) => Book[])
-  ) {
-    const nextBooks =
-      typeof next === "function" ? next(books) : next;
-
+  async function saveBooks(next: Book[] | ((prev: Book[]) => Book[])) {
+    if (storageStatus !== "ready") return;
+    const nextBooks = typeof next === "function" ? next(books) : next;
     setBooks(nextBooks);
-
-    const { data: existing, error: selectError } = await supabase
-      .from("vocab_data")
-      .select("id")
-      .limit(1)
-      .maybeSingle();
-
-    if (selectError) {
-      console.error(selectError);
-      return;
-    }
-
-    if (existing?.id) {
-      const { error } = await supabase
-        .from("vocab_data")
-        .update({ data: nextBooks })
-        .eq("id", existing.id);
-
-      if (error) console.error(error);
-    } else {
-      const { error } = await supabase
-        .from("vocab_data")
-        .insert({ data: nextBooks });
-
-      if (error) console.error(error);
+    try {
+      await saveVocabBooks(nextBooks);
+    } catch (error) {
+      console.error(error);
+      setStorageError(error instanceof Error ? error.message : "저장하지 못했습니다. 백업을 내려받고 새로고침해 주세요.");
+      setStorageStatus("error");
     }
   }
 
@@ -1952,6 +1933,8 @@ const getDayProgress = (day: Day) => {
       rememberLocation(folderPath, selectedDayId, wordIndex);
     }
   }, [step, currentWord?.id, folderPath, selectedDayId, wordIndex]);
+
+  if (storageStatus !== "ready") return <main className="flex min-h-[100svh] items-center justify-center bg-white p-6 text-center text-[#596275]"><div><p role={storageStatus === "error" ? "alert" : "status"}>{storageStatus === "loading" ? "단어장을 불러오는 중…" : storageError}</p>{storageStatus === "error" && <div className="mt-4 flex justify-center gap-3"><button className="rounded-lg border p-3" onClick={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(books, null, 2)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = `voca-recovery-${Date.now()}.json`; link.click(); URL.revokeObjectURL(url); }}>현재 내용 백업</button><button className="rounded-lg border p-3" onClick={() => window.location.reload()}>새로고침</button></div>}</div></main>;
 
   return (
     <main className={`min-h-[100svh] bg-white text-[#111827] ${step === "addWord" || step === "editWord" ? "" : "pb-[calc(var(--mobile-bottom-bar-height)+31px)]"}`}>

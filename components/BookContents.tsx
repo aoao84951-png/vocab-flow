@@ -64,7 +64,18 @@ export default function BookContents({ books, initialPath, selectedDayId, onNavi
     setOpen(previous => ({ ...previous, ...entry.open, [target.id]: target.id }));
     onPageChange();
   };
+  const tabsRef = useRef<HTMLDivElement>(null);
   const locationKey = JSON.stringify(activePath);
+  // Keep the selected tab visible inside its horizontally scrolling row.
+  useEffect(() => {
+    tabsRef.current?.querySelectorAll<HTMLElement>("[data-tab-scroller]").forEach(scroller => {
+      const tab = scroller.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (!tab) return;
+      const box = scroller.getBoundingClientRect(), rect = tab.getBoundingClientRect();
+      if (rect.left < box.left) scroller.scrollLeft += rect.left - box.left - 12;
+      else if (rect.right > box.right) scroller.scrollLeft += rect.right - box.right + 12;
+    });
+  }, [locationKey]);
   useEffect(() => { onLocationChange(JSON.parse(locationKey)); }, [locationKey, onLocationChange]);
   useEffect(() => {
     try { sessionStorage.setItem("vocab-contents-selection", JSON.stringify(open)); } catch { /* Optional navigation memory. */ }
@@ -89,11 +100,13 @@ export default function BookContents({ books, initialPath, selectedDayId, onNavi
     const groups = groupDays(folder.days);
     const row = (day: ContentsDay, siblings: ContentsDay[], supplement = false, hasSupplements = false) => {
       const index = siblings.findIndex(item => item.id === day.id);
-      const rowSpacing = supplement ? "min-h-6 py-0.5 [@media(pointer:coarse)]:min-h-7"
-        : hasSupplements ? "min-h-6 pt-1 pb-0"
+      const compactParent = hasSupplements && day.id !== selectedDayId;
+      const compactSupplement = supplement && day.id !== selectedDayId;
+      const rowSpacing = compactSupplement ? "min-h-6 py-0.5 [@media(pointer:coarse)]:min-h-7"
+        : compactParent ? "min-h-6 pt-1 pb-0"
         : "min-h-8 py-1.5 [@media(pointer:coarse)]:min-h-10";
-      const menuHeight = supplement ? "h-6 [@media(pointer:coarse)]:h-7"
-        : hasSupplements ? "h-6"
+      const menuHeight = compactSupplement ? "h-6 [@media(pointer:coarse)]:h-7"
+        : compactParent ? "h-6"
         : "h-8 [@media(pointer:coarse)]:h-10";
       return <div key={day.id}>
         <div data-folder-row={day.id} data-folder-kind="day" data-folder-title={day.title} data-folder-path={JSON.stringify(location)} data-supplement-to={supplement ? day.supplementTo : undefined} className={`group flex items-center rounded-lg ${day.id === selectedDayId ? "bg-[#eff7fc]" : "hover:bg-[#f5f9fc]"} ${dropClass(day.id)} ${drag?.id === day.id ? "opacity-40" : ""}`}>
@@ -187,17 +200,20 @@ export default function BookContents({ books, initialPath, selectedDayId, onNavi
     </div>
     {current.desc && <p className="mb-2 whitespace-pre-wrap break-words text-xs text-[#8995a0]">{current.desc}</p>}
     {actions(current, path)}
-    {focused ? <div className="mt-2">
+    {focused ? <div ref={tabsRef} className="mt-2">
       {focused.levels.map(({ folder, selectedId }, depth) => {
         const base = [...path, ...focused.folders.slice(1, depth + 1).map(item => item.id)];
         const selected = folder.folders.find(item => item.id === selectedId);
         return <div key={folder.id} className={depth === 0 ? "mb-1.5" : "mb-1"}>
-          <div role="group" aria-label={`${folder.title} 하위 목차`} className={`flex flex-wrap items-center gap-x-1 gap-y-1 ${depth === 0 ? "border-b border-[#e7edf2]" : ""}`}>
-            {folder.days.length > 0 && <button type="button" aria-pressed={selectedId === folder.id} onClick={() => { setOpen(prev => ({ ...prev, [folder.id]: folder.id })); setManaging(null); setAdding(null); }} className="min-h-8 text-xs [@media(pointer:coarse)]:min-h-10"><span className={`block rounded-md px-2.5 py-1 ${selectedId === folder.id ? "bg-[#eff7fc] text-[#527895]" : "text-[#8b9aa7]"}`}>직접 등록한 Day</span></button>}
-            {folder.folders.map(child => <div key={child.id} {...rowProps(child, [...base, child.id])} className={`min-w-0 max-w-full ${dropClass(child.id)} ${drag?.id === child.id ? "opacity-40" : ""}`}>
-              <button type="button" data-folder-grab style={grabStyle} aria-pressed={selectedId === child.id} onClick={() => { setOpen(prev => ({ ...prev, [folder.id]: child.id })); setManaging(null); setAdding(null); }} className={`min-h-8 max-w-full break-words text-left [@media(pointer:coarse)]:min-h-10 ${depth === 0 ? `border-b-2 px-2.5 text-[13px] ${selectedId === child.id ? "border-[#688aa3] text-[#527895]" : "border-transparent text-[#8b9aa7]"}` : "text-[12px]"}`}><span className={depth === 0 ? undefined : `block rounded-md px-2.5 py-1 ${selectedId === child.id ? "bg-[#eff7fc] text-[#527895]" : "text-[#8b9aa7] hover:bg-[#f5f9fc]"}`}>{child.title}</span></button>
-            </div>)}
-            {selected && <div className="ml-auto">{menu(selected, true)}</div>}
+          <div role="group" aria-label={`${folder.title} 하위 목차`} className={`flex items-center gap-x-1 ${depth === 0 ? "border-b border-[#e7edf2]" : ""}`}>
+            {/* One swipeable row: tabs scroll sideways instead of wrapping onto new lines. */}
+            <div data-tab-scroller className="flex min-w-0 flex-1 items-center gap-x-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {folder.days.length > 0 && <button type="button" aria-pressed={selectedId === folder.id} onClick={() => { setOpen(prev => ({ ...prev, [folder.id]: folder.id })); setManaging(null); setAdding(null); }} className="min-h-8 shrink-0 whitespace-nowrap text-xs [@media(pointer:coarse)]:min-h-10"><span className={`block rounded-md px-2.5 py-1 ${selectedId === folder.id ? "bg-[#eff7fc] text-[#527895]" : "text-[#8b9aa7]"}`}>직접 등록한 Day</span></button>}
+              {folder.folders.map(child => <div key={child.id} {...rowProps(child, [...base, child.id])} className={`shrink-0 ${dropClass(child.id)} ${drag?.id === child.id ? "opacity-40" : ""}`}>
+                <button type="button" data-folder-grab style={grabStyle} aria-pressed={selectedId === child.id} onClick={() => { setOpen(prev => ({ ...prev, [folder.id]: child.id })); setManaging(null); setAdding(null); }} className={`min-h-8 whitespace-nowrap text-left [@media(pointer:coarse)]:min-h-10 ${depth === 0 ? `border-b-2 px-2.5 text-[13px] ${selectedId === child.id ? "border-[#688aa3] text-[#527895]" : "border-transparent text-[#8b9aa7]"}` : "text-[12px]"}`}><span className={depth === 0 ? undefined : `block rounded-md px-2.5 py-1 ${selectedId === child.id ? "bg-[#eff7fc] text-[#527895]" : "text-[#8b9aa7] hover:bg-[#f5f9fc]"}`}>{child.title}</span></button>
+              </div>)}
+            </div>
+            {selected && <div className="shrink-0">{menu(selected, true)}</div>}
           </div>
           {selected && actions(selected, [...base, selected.id])}
         </div>;

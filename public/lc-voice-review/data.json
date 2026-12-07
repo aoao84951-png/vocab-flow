@@ -1,0 +1,148 @@
+{
+  "sentences": [
+    {
+      "label": "제보 문장 · 주어 + are + and",
+      "text": "Most of our passengers are traveling to the airport and probably have flights to catch."
+    },
+    {
+      "label": "긴 주어 · 주어와 동사의 연결",
+      "text": "The updated schedules for all of the flights departing from the international terminal are available on the screens near the main entrance."
+    },
+    {
+      "label": "who 관계절",
+      "text": "The woman who helped us find the conference room this morning will be waiting by the reception desk when we arrive tomorrow."
+    },
+    {
+      "label": "that 관계절 두 개",
+      "text": "The report that you sent to the manager yesterday contains several suggestions that could help us reduce the cost of delivering packages to rural areas."
+    },
+    {
+      "label": "and · 두 동작 이어 읽기",
+      "text": "Please leave the documents on my desk and let the receptionist know that I will call the customer as soon as the meeting is over."
+    },
+    {
+      "label": "Could you 의문문 · 긴 관계절",
+      "text": "Could you ask the manager who approved the revised schedule whether the employees who work on Saturdays will need to attend the training session?"
+    },
+    {
+      "label": "Why 의문문 · that 관계절",
+      "text": "Why did the company that agreed to repair the equipment send a technician who did not have the parts that were needed to finish the job?"
+    },
+    {
+      "label": "선택 의문문 · or",
+      "text": "Would you prefer to take the bus that stops outside the hotel or wait for the shuttle that takes passengers directly to the airport terminal?"
+    }
+  ],
+  "candidates": [
+    {
+      "id": "uk-libby",
+      "region": "UK",
+      "name": "Libby",
+      "provider": "azure",
+      "voice": "en-GB-LibbyNeural",
+      "note": "현재 사용 중",
+      "files": [
+        "uk-libby-1.mp3",
+        "uk-libby-2.mp3",
+        "uk-libby-3.mp3",
+        "uk-libby-4.mp3",
+        "uk-libby-5.mp3",
+        "uk-libby-6.mp3",
+        "uk-libby-7.mp3",
+        "uk-libby-8.mp3"
+      ]
+    },
+    {
+      "id": "uk-sonia",
+      "region": "UK",
+      "name": "Sonia",
+      "provider": "azure",
+      "voice": "en-GB-SoniaNeural",
+      "note": "다른 Azure 후보",
+      "files": [
+        "uk-sonia-1.mp3",
+        "uk-sonia-2.mp3",
+        "uk-sonia-3.mp3",
+        "uk-sonia-4.mp3",
+        "uk-sonia-5.mp3",
+        "uk-sonia-6.mp3",
+        "uk-sonia-7.mp3",
+        "uk-sonia-8.mp3"
+      ]
+    },
+    {
+      "id": "uk-google",
+      "region": "UK",
+      "name": "Google Neural2 A",
+      "provider": "google",
+      "voice": "en-GB-Neural2-A",
+      "note": "Google 비교 기준",
+      "files": [
+        "uk-google-1.mp3",
+        "uk-google-2.mp3",
+        "uk-google-3.mp3",
+        "uk-google-4.mp3",
+        "uk-google-5.mp3",
+        "uk-google-6.mp3",
+        "uk-google-7.mp3",
+        "uk-google-8.mp3"
+      ]
+    },
+    {
+      "id": "au-natasha",
+      "region": "AU",
+      "name": "Natasha",
+      "provider": "azure",
+      "voice": "en-AU-NatashaNeural",
+      "note": "현재 사용 중",
+      "files": [
+        "au-natasha-1.mp3",
+        "au-natasha-2.mp3",
+        "au-natasha-3.mp3",
+        "au-natasha-4.mp3",
+        "au-natasha-5.mp3",
+        "au-natasha-6.mp3",
+        "au-natasha-7.mp3",
+        "au-natasha-8.mp3"
+      ]
+    },
+    {
+      "id": "au-annette",
+      "region": "AU",
+      "name": "Annette",
+      "provider": "azure",
+      "voice": "en-AU-AnnetteNeural",
+      "note": "다른 Azure 후보",
+      "files": [
+        "au-annette-1.mp3",
+        "au-annette-2.mp3",
+        "au-annette-3.mp3",
+        "au-annette-4.mp3",
+        "au-annette-5.mp3",
+        "au-annette-6.mp3",
+        "au-annette-7.mp3",
+        "au-annette-8.mp3"
+      ]
+    },
+    {
+      "id": "au-google",
+      "region": "AU",
+      "name": "Google Neural2 A",
+      "provider": "google",
+      "voice": "en-AU-Neural2-A",
+      "note": "Google 비교 기준",
+      "files": [
+        "au-google-1.mp3",
+        "au-google-2.mp3",
+        "au-google-3.mp3",
+        "au-google-4.mp3",
+        "au-google-5.mp3",
+        "au-google-6.mp3",
+        "au-google-7.mp3",
+        "au-google-8.mp3"
+      ]
+    }
+  ],
+  "created": "2026-09-28T08:26:32.187Z",
+  "settings": "Each sentence synthesized separately. Native/default pace (Google rate 1). No added emotion or internal pause tags."
+}

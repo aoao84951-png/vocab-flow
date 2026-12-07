@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import MobileApp from "@/components/MobileApp";
 import DesktopApp from "@/components/DesktopApp";
+import FirebaseAccess from "@/components/FirebaseAccess";
+import { usesFirestore } from "@/lib/firebaseClient";
 
 export default function Home() {
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
@@ -23,5 +25,6 @@ export default function Home() {
 
   if (isDesktop === null) return null;
 
-  return isDesktop ? <DesktopApp /> : <MobileApp />;
+  const app = isDesktop ? <DesktopApp /> : <MobileApp />;
+  return usesFirestore ? <FirebaseAccess>{app}</FirebaseAccess> : app;
 }

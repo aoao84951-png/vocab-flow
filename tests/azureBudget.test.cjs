@@ -25,8 +25,8 @@ function server({ cached = null, cacheError = null, reserved = true, ledgerError
   });
   return { ctx, calls };
 }
-test('all six voices shorten comma silence without changing text or speaking rate', () => {
-  assert.equal(voices.length, 6);
+test('all supported voices shorten comma silence without changing text or speaking rate', () => {
+  assert.equal(voices.length, 8);
   for (const voice of voices) {
     const ssml = config.azureSpeech('Hello, <world> & everyone.', voice.id);
     assert.ok(ssml.includes('Hello<break time="100ms"/> &lt;world&gt; &amp; everyone'));

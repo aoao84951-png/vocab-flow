@@ -1,5 +1,6 @@
 "use client";
 
+import { withSpeechFallback } from "@/lib/browserSpeech";
 import { getPronunciationSignal, playPronunciationBlob as playBlob } from "@/lib/pronunciationPlayback";
 import { loadHybridAudio } from "@/lib/hybridTtsClient";
 import { plainText } from "@/lib/richText";
@@ -116,24 +117,26 @@ export default function PronounceButtons({
     try {
       setIsLoading(true);
       const voice = getVoice(cleanedText);
-      const hybrid = await loadHybridAudio(cleanedText, voice, () => !signal.aborted);
-      if (signal.aborted) return;
-      if (hybrid) { await playBlob(hybrid, signal); return; }
-      const cacheKey = await makeCacheKey(cleanedText, voice);
-      const cachedAudio = await getCachedAudio(cacheKey);
+      await withSpeechFallback(cleanedText, voice, async () => {
+        const hybrid = await loadHybridAudio(cleanedText, voice, () => !signal.aborted);
+        if (signal.aborted) return;
+        if (hybrid) { await playBlob(hybrid, signal); return; }
+        const cacheKey = await makeCacheKey(cleanedText, voice);
+        const cachedAudio = await getCachedAudio(cacheKey).catch(() => null);
 
-      if (cachedAudio) {
-        await playBlob(cachedAudio, signal);
-        return;
-      }
+        if (cachedAudio) {
+          await playBlob(cachedAudio, signal);
+          return;
+        }
 
-      const audioBlob = await fetchTtsAudio(cleanedText, voice);
-      await saveAudioToCache(cacheKey, audioBlob);
-      await playBlob(audioBlob, signal);
+        const audioBlob = await fetchTtsAudio(cleanedText, voice);
+        await saveAudioToCache(cacheKey, audioBlob).catch(() => {});
+        await playBlob(audioBlob, signal);
+      }, signal);
     } catch (error) {
       if (signal.aborted || (error as Error).name === "AbortError") return;
       console.error(error);
-      alert("발음 오디오를 불러오지 못했습니다.");
+      alert(error instanceof Error ? error.message : "발음 오디오를 불러오지 못했습니다.");
     } finally {
       setIsLoading(false);
     }

@@ -32,7 +32,7 @@ import type {
   ReactNode,
   SetStateAction,
 } from "react";
-import { supabase } from "@/app/lib/supabase";
+import { loadVocabBooks, saveVocabBooks } from "@/lib/vocabStorage";
 import EnglishAccentSelector from "./EnglishAccentSelector";
 import PronounceButtons, { isTtsTextHit } from "./PronounceButtons";
 
@@ -176,6 +176,8 @@ const resetEditorIfEmpty = (el: HTMLDivElement) => {
 
 export default function DesktopApp() {
   const [books, setBooks] = useState<Book[]>([]);
+  const [storageStatus, setStorageStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [storageError, setStorageError] = useState("");
   const [step, setStep] = useState<
     | "book"
     | "day"
@@ -460,51 +462,29 @@ export default function DesktopApp() {
   }
 
   async function fetchBooks() {
-    const { data, error } = await supabase
-      .from("vocab_data")
-      .select("*")
-      .limit(1)
-      .maybeSingle();
-
-    if (error) {
+    setStorageStatus("loading");
+    try {
+      const data = await loadVocabBooks<Book>();
+      setBooks(normalizeFolders(data));
+      setStorageStatus("ready");
+      setStorageError("");
+    } catch (error) {
       console.error(error);
-      return;
-    }
-
-    if (data?.data) {
-      setBooks(normalizeFolders(data.data));
+      setStorageError("단어장을 불러오지 못했습니다. 기존 데이터 보호를 위해 편집을 잠시 중단합니다.");
+      setStorageStatus("error");
     }
   }
 
   async function saveBooks(next: Book[] | ((prev: Book[]) => Book[])) {
+    if (storageStatus !== "ready") return;
     const nextBooks = typeof next === "function" ? next(books) : next;
-
     setBooks(nextBooks);
-
-    const { data: existing, error: selectError } = await supabase
-      .from("vocab_data")
-      .select("id")
-      .limit(1)
-      .maybeSingle();
-
-    if (selectError) {
-      console.error(selectError);
-      return;
-    }
-
-    if (existing?.id) {
-      const { error } = await supabase
-        .from("vocab_data")
-        .update({ data: nextBooks })
-        .eq("id", existing.id);
-
-      if (error) console.error(error);
-    } else {
-      const { error } = await supabase
-        .from("vocab_data")
-        .insert({ data: nextBooks });
-
-      if (error) console.error(error);
+    try {
+      await saveVocabBooks(nextBooks);
+    } catch (error) {
+      console.error(error);
+      setStorageError(error instanceof Error ? error.message : "저장하지 못했습니다. 백업을 내려받고 새로고침해 주세요.");
+      setStorageStatus("error");
     }
   }
 
@@ -1234,6 +1214,8 @@ export default function DesktopApp() {
       rememberLocation(folderPath, selectedDayId, wordIndex);
     }
   }, [step, currentWord?.id, folderPath, selectedDayId, wordIndex]);
+
+  if (storageStatus !== "ready") return <main className="flex min-h-[100svh] items-center justify-center bg-white p-6 text-center text-[#596275]"><div><p role={storageStatus === "error" ? "alert" : "status"}>{storageStatus === "loading" ? "단어장을 불러오는 중…" : storageError}</p>{storageStatus === "error" && <div className="mt-4 flex justify-center gap-3"><button className="rounded-lg border p-3" onClick={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(books, null, 2)], { type: "application/json" })); const link = document.createElement("a"); link.href = url; link.download = `voca-recovery-${Date.now()}.json`; link.click(); URL.revokeObjectURL(url); }}>현재 내용 백업</button><button className="rounded-lg border p-3" onClick={() => window.location.reload()}>새로고침</button></div>}</div></main>;
 
   return (
     <main
