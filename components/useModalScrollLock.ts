@@ -1,5 +1,6 @@
 "use client";
 import { useLayoutEffect } from "react";
+import { isInHorizontalScroller } from "@/lib/horizontalScroll";
 
 export default function useModalScrollLock(locked: boolean) {
   useLayoutEffect(() => {
@@ -23,10 +24,10 @@ export default function useModalScrollLock(locked: boolean) {
     body.style.width = "100%";
     body.style.overflow = "hidden";
     html.style.overflow = "hidden";
-    let startY = 0;
-    const start = (event: TouchEvent) => { startY = event.touches[0]?.clientY ?? 0; };
+    let startY = 0, sideways = false;
+    const start = (event: TouchEvent) => { startY = event.touches[0]?.clientY ?? 0; sideways = isInHorizontalScroller(event.target); };
     const move = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
+      if (event.touches.length !== 1 || sideways) return;
       const target = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-bottom-panel-scroll]") : null;
       const currentY = event.touches[0].clientY, delta = currentY - startY;
       startY = currentY;

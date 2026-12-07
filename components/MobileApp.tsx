@@ -27,6 +27,7 @@ import { FolderSymbol } from "./FolderSymbols";
 import type { Dispatch, MutableRefObject, PointerEvent, ReactNode, SetStateAction } from "react";
 import { loadVocabBooks, saveVocabBooks } from "@/lib/vocabStorage";
 import { loadHybridAudio } from "@/lib/hybridTtsClient";
+import { isInHorizontalScroller } from "@/lib/horizontalScroll";
 import EnglishAccentSelector, { getSelectedEnglishVoice } from "./EnglishAccentSelector";
 
 type Meaning = {
@@ -685,15 +686,6 @@ export default function MobileApp() {
     // stay native: cancelling its first, slightly vertical touchmove would kill
     // the horizontal pan for the whole gesture.
     let inHorizontalScroller = false;
-    const isInHorizontalScroller = (target: EventTarget | null) => {
-      let element = target instanceof Element ? target : null;
-      while (element && element !== body && element !== html) {
-        const overflowX = window.getComputedStyle(element).overflowX;
-        if ((overflowX === "auto" || overflowX === "scroll") && element.scrollWidth > element.clientWidth) return true;
-        element = element.parentElement;
-      }
-      return false;
-    };
 
     const handleTouchStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return;
