@@ -681,14 +681,29 @@ export default function MobileApp() {
       return null;
     };
 
+    // A touch that begins inside a sideways scroller (e.g. the part tabs) must
+    // stay native: cancelling its first, slightly vertical touchmove would kill
+    // the horizontal pan for the whole gesture.
+    let inHorizontalScroller = false;
+    const isInHorizontalScroller = (target: EventTarget | null) => {
+      let element = target instanceof Element ? target : null;
+      while (element && element !== body && element !== html) {
+        const overflowX = window.getComputedStyle(element).overflowX;
+        if ((overflowX === "auto" || overflowX === "scroll") && element.scrollWidth > element.clientWidth) return true;
+        element = element.parentElement;
+      }
+      return false;
+    };
+
     const handleTouchStart = (event: TouchEvent) => {
       if (event.touches.length !== 1) return;
       startY = event.touches[0].clientY;
       startX = event.touches[0].clientX;
+      inHorizontalScroller = isInHorizontalScroller(event.target);
     };
 
     const handleTouchMove = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
+      if (event.touches.length !== 1 || inHorizontalScroller) return;
 
       const currentY = event.touches[0].clientY;
       const deltaY = currentY - startY;
